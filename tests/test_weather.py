@@ -346,3 +346,69 @@ def test_hottest_measurement_negative_same_time_tie_and_empty():
 
     with pytest.raises(ValueError):
         hottest_measurement([])
+
+
+import copy
+import pytest
+
+
+def test_parse_measurement_whitespace_extremes_and_float_return():
+    assert parse_measurement(" Köln ; 14:21 ; 21.7 ") == ("Köln", 861, 21.7)
+    assert parse_measurement("Extrem;00:00;-500.0") == ("Extrem", 0, -500.0)
+    assert parse_measurement("Extrem;23:59;999.9") == ("Extrem", 1439, 999.9)
+
+    city, time, temp = parse_measurement("Hamburg;12:00;20")
+    assert (city, time, temp) == ("Hamburg", 720, 20.0)
+    assert isinstance(temp, float)
+
+
+@pytest.mark.parametrize(
+    "invalid_line",
+    [
+        None,
+        123,
+        ["Köln", "14:21", "21.7"],
+        "",
+        "Köln;14:21",
+        "Köln;14:21;21.7;extra",
+        ";14:21;21.7",
+        "   ;14:21;21.7",
+        "Köln;24:00;21.7",
+        "Köln;14:21;warm",
+        "Köln;14:21;21,7",
+    ],
+)
+def test_parse_measurement_invalid_types_and_formats(invalid_line):
+    with pytest.raises(ValueError):
+        parse_measurement(invalid_line)
+
+
+def test_filter_by_temperature_boundaries_duplicates_order_and_copy():
+    measurements = [
+        ("Berlin", 800, 20.0),
+        ("Köln", 600, 10.0),
+        ("Bonn", 700, 15.0),
+        ("Köln", 600, 10.0),
+        ("Hamburg", 500, 9.9),
+        ("München", 900, 20.1),
+    ]
+    original = copy.deepcopy(measurements)
+
+    result = filter_by_temperature(measurements, 10.0, 20.0)
+    assert result == [
+        ("Berlin", 800, 20.0),
+        ("Köln", 600, 10.0),
+        ("Bonn", 700, 15.0),
+        ("Köln", 600, 10.0),
+    ]
+    assert measurements == original
+    assert result is not measurements
+    assert filter_by_temperature(measurements, 15.0, 15.0) == [("Bonn", 700, 15.0)]
+
+    all_match = [("Köln", 600, 12.0), ("Bonn", 700, 14.0)]
+    copied = filter_by_temperature(all_match, 10.0, 20.0)
+    assert copied == all_match
+    assert copied is not all_match
+
+    with pytest.raises(ValueError):
+        filter_by_temperature([], 5.0, 4.0)

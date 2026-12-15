@@ -12,6 +12,41 @@ from weather import (
     parse_time,
 )
 
+@pytest.mark.parametrize(
+    "time_text, expected",
+    [
+        ("00:00", 0),
+        ("23:59", 1439),
+        ("09:05", 545),
+        ("9:05", 545),
+        ("9:5", 545),
+        ("0:0", 0),
+    ],
+)
+def test_parse_time_boundaries_and_leading_zeros(time_text, expected):
+    assert parse_time(time_text) == expected
+
+
+@pytest.mark.parametrize(
+    "invalid_time",
+    [
+        "",
+        "1421",
+        "14:21:00",
+        "14:",
+        ":21",
+        "ab:cd",
+        "12:ab",
+        "12.5:00",
+        "24:00",
+        "23:60",
+        "-1:00",
+        "12:-1",
+    ],
+)
+def test_parse_time_invalid_inputs(invalid_time):
+    with pytest.raises(ValueError):
+        parse_time(invalid_time)
 
 def test_parse_time_regular_time():
     assert parse_time("14:21") == 861
